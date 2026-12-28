@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scanner automotivo</title>
+<meta name="claude:search" content="Scanner automotivo em português para celular Android. Mostra conta-giros e dados do motor ao vivo, lê e apaga códigos de falha OBD2, mostra os dados do momento da falha, indica por onde começar, testa bateria e alternador, guarda histórico por carro com backup e gera relatório. Funciona com adaptador ELM327 Bluetooth comum ou BLE, ou com carro simulado. Fundo grafite com mostrador claro. OBD2 scanner, DTC reader.">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icone.png"><meta name="theme-color" content="#1b1c1e">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1b1c1e;--up:#292b2e;--line:#43464b;--ink:#f6f4ee;--dim:#b4b4b0;--red:#e5372b;--dial:#f3f0e6}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;min-height:44px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}.dim{color:var(--dim)}p{margin:8px 0}
+.b{border-radius:10px;padding:10px 18px;font-weight:600;background:var(--up);min-height:50px}.b.p{background:var(--red);color:#fff}.b:disabled{opacity:.45}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-width:860px;margin:auto}
+header{display:flex;gap:12px;align-items:center;padding:8px 16px}
+header button{flex:1;text-align:left;display:grid;line-height:1.25}header b{font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#st{flex:none;font-size:15px;padding:0 14px;border-radius:22px;background:var(--up);display:flex;gap:8px;align-items:center;text-align:left}
+#st::before{content:"";width:9px;height:9px;border-radius:50%;background:#85888d}#st[data-s=on]::before{background:#5fd08a}#st[data-s=sim]::before{background:#ffb347}
+main{overflow-y:auto;padding:4px 16px 24px}
+nav{display:flex;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;font-weight:600;min-height:58px;color:var(--dim);border-top:3px solid transparent;margin-top:-1px}nav button[aria-current=page]{color:var(--ink);border-color:var(--red)}
+#dial{display:block;width:min(100%,380px,48vh);margin:4px auto 8px}
+#dial text{font-family:Barlow,sans-serif;font-weight:600;text-anchor:middle;fill:#26272a}
+.two{display:flex;flex-wrap:wrap;gap:8px}.two .b{flex:1 1 150px}
+#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;margin-top:12px}
+.t{background:var(--up);border-radius:10px;padding:10px 12px}.t span{font-size:15px;color:var(--dim)}.t b{display:block;font-size:29px;line-height:1.15;font-variant-numeric:tabular-nums}.t b small{font-size:15px;font-weight:500;margin-left:4px}
+.t.bad{background:var(--red)}.t.bad span{color:#fff}
+</style>
+<div id="app">
+<header><button id="car"><b id="cn">Escolher carro</b><span class="dim" id="cp">Toque para cadastrar</span></button><button id="st">Desconectado</button></header>
+<main>
+<section id="vivo">
+ <svg id="dial" viewBox="0 0 300 300" role="img" aria-label="Conta-giros"></svg>
+ <div class="two" id="conn"><button class="b p" id="ble">Conectar adaptador</button><button class="b" id="sim">Testar com carro simulado</button></div>
+ <div id="tiles"></div>
+ <p class="dim" id="tip">Não mexa no app dirigindo. Deixe outra pessoa acompanhar.</p>
+</section>
+<style>
+#mil{border-radius:12px;padding:16px;background:var(--up);margin-bottom:12px}#mil b{font-size:24px;line-height:1.2;display:block}#mil.on{background:var(--red)}
+.c{padding:14px 0;border-bottom:1px solid var(--line)}.c h3{margin:0;font-size:25px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.c h3 span{font-size:15px;font-weight:600;padding:1px 9px;border-radius:6px;background:var(--line)}
+.c h3 .g3{background:var(--red);color:#fff}.c h3 .g2{background:#ffb347;color:#2b1a00}.c p{margin:4px 0;max-width:62ch}.c p.d{font-weight:600}
+h2{font-size:21px;margin:24px 0 8px}
+input{width:100%;height:50px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-size:17px}
+.h{display:flex;width:100%;gap:12px;text-align:left;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.h div{flex:1}.h b{display:block}.h strong{font-size:22px;color:#ff8f84}
+.go1{background:var(--dial);color:#222;border-radius:12px;padding:16px;margin:16px 0}.go1 h2{margin:0 0 4px}.go1 h3{margin:14px 0 2px;font-size:20px;line-height:1.25}.go1 ul{margin:4px 0;padding-left:20px;color:#4a4a48}.go1 p{margin:6px 0}.go1 .b{background:#26272a;color:#fff;margin-top:6px}.go1 small{font-size:15px;color:#5a5a57}
+.ff{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:2px 16px;margin:8px 0 0;padding:0}.ff div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:5px 0}.ff dt{color:var(--dim)}.ff dd{margin:0;font-weight:600;white-space:nowrap}
+#volt{font-size:76px;font-weight:600;line-height:1;text-align:center;margin:12px 0 0;font-variant-numeric:tabular-nums}#volt small{font-size:26px;margin-left:6px}
+.esc{position:relative;height:14px;border-radius:7px;margin:14px 0 6px;background:var(--line)}.esc i{position:absolute;top:-5px;width:4px;height:24px;background:var(--ink);border-radius:2px;left:0;transition:left .2s}
+.esn{position:relative;height:24px;color:var(--dim);font-size:15px}.esn span{position:absolute;transform:translateX(-50%)}
+.ps{display:flex;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}.ps div{flex:1}.ps b{display:block}.ps strong{font-size:26px;font-variant-numeric:tabular-nums;white-space:nowrap}.ps .k1{color:#7fe0a3}.ps .k2{color:#ffc36b}.ps .k3{color:#ff9a90}
+#bmsg{min-height:52px}
+</style>
+<section id="falhas" hidden>
+ <div id="mil"></div>
+ <div class="two"><button class="b p" id="ler">Ler falhas</button><button class="b" id="apagar" disabled>Apagar falhas</button></div>
+ <div id="come"></div><div id="lista"></div>
+ <h2>Consultar um código</h2>
+ <input id="cod" placeholder="Ex.: P0301" autocomplete="off" autocapitalize="characters" maxlength="5" aria-label="Código de falha">
+ <div id="res" aria-live="polite"></div>
+ <p class="dim">Este scanner lê a parte do motor no padrão OBD2. ABS, airbag e funções da montadora pedem scanner específico.</p>
+</section>
+<section id="bat" hidden>
+ <p id="volt">–<small>V</small></p>
+ <div class="esc" aria-hidden="true"><i id="vag"></i></div><div class="esn"><span style="left:14.3%">10 V</span><span style="left:42.900%">12 V</span><span style="left:71.400%">14 V</span></div>
+ <div id="passos"></div>
+ <p id="bmsg" role="status"></p>
+ <div class="two"><button class="b p" id="bgo">Começar teste</button><button class="b" id="brs" hidden>Recomeçar</button></div>
+ <p class="dim">Os valores vêm do adaptador e podem variar uns 0,3 V. A queda na partida é rápida, então a mínima é aproximada. Confirme com multímetro antes de trocar peça.</p>
+</section>
+<section id="hist" hidden></section>
+</main>
+<nav id="nav"></nav>
+</div>
+<style>
+dialog{border:0;border-radius:18px 18px 0 0;background:var(--up);color:var(--ink);width:min(100%,560px);max-width:none;max-height:88vh;overflow-y:auto;margin:auto auto 0;padding:20px 16px}
+dialog::backdrop{background:#000a}dialog h2{margin:0 0 12px}dialog .b{background:var(--line)}dialog .b.p{background:var(--red)}dialog label{display:block;margin-bottom:12px;font-size:15px}dialog .two{margin-top:12px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:var(--bg);border-radius:10px;padding:14px;margin:0}
+a.b{display:grid;place-items:center;text-decoration:none;color:inherit}
+#toast{position:fixed;left:16px;right:16px;bottom:78px;margin:auto;max-width:460px;background:#4b4f55;color:#fff;border-radius:10px;padding:12px 16px;z-index:9;font-weight:500;box-shadow:0 4px 18px #0008}
+@media print{body,html{height:auto;overflow:visible;background:#fff}#app,#toast,dialog h2,dialog .two{display:none!important}dialog{position:static;max-height:none;width:100%;background:#fff;color:#000}pre{background:#fff;color:#000}}
+</style>
+<dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>
+<datalist id="mk"><option>Chevrolet<option>Fiat<option>Peugeot<option>Renault<option>Volkswagen<option>Volvo</datalist>
+<script>
+// código | descrição | gravidade (1 atenção, 2 resolver logo, 3 evitar rodar) | grupo de verificação
+const DTC_TXT=`P0010|Válvula do comando variável de admissão: falha elétrica|2|vvt
+P0011|Comando de admissão adiantado demais|2|vvt
+P0012|Comando de admissão atrasado demais|2|vvt
+P0013|Válvula do comando variável de escape: falha elétrica|2|vvt
+P0014|Comando de escape adiantado demais|2|vvt
+P0015|Comando de escape atrasado demais|2|vvt
+P0016|Virabrequim e comando fora de sincronismo|3|sinc
+P0030|Aquecedor da sonda lambda antes do catalisador: falha elétrica|1|sonda
+P0036|Aquecedor da sonda lambda depois do catalisador: falha elétrica|1|sonda
+P0068|Entrada de ar não confere com a posição da borboleta|2|ar
+P0087|Pressão de combustível baixa demais|3|comb
+P0088|Pressão de combustível alta demais|2|comb
+P0100|Sensor de fluxo de ar (MAF): falha no circuito|2|maf
+P0101|Sensor de fluxo de ar (MAF): leitura fora do esperado|2|maf
+P0102|Sensor de fluxo de ar (MAF): sinal baixo|2|maf
+P0103|Sensor de fluxo de ar (MAF): sinal alto|2|maf
+P0105|Sensor de pressão do coletor (MAP): falha no circuito|2|map
+P0106|Sensor de pressão do coletor (MAP): leitura fora do esperado|2|map
+P0107|Sensor de pressão do coletor (MAP): sinal baixo|2|map
+P0108|Sensor de pressão do coletor (MAP): sinal alto|2|map
+P0110|Sensor de temperatura do ar: falha no circuito|1|temp
+P0111|Sensor de temperatura do ar: leitura fora do esperado|1|temp
+P0112|Sensor de temperatura do ar: sinal baixo|1|temp
+P0113|Sensor de temperatura do ar: sinal alto|1|temp
+P0115|Sensor de temperatura do motor: falha no circuito|2|temp
+P0116|Sensor de temperatura do motor: leitura fora do esperado|2|temp
+P0117|Sensor de temperatura do motor: sinal baixo|2|temp
+P0118|Sensor de temperatura do motor: sinal alto|2|temp
+P0120|Sensor de posição da borboleta: falha no circuito|2|tbi
+P0121|Sensor de posição da borboleta: leitura fora do esperado|2|tbi
+P0122|Sensor de posição da borboleta: sinal baixo|2|tbi
+P0123|Sensor de posição da borboleta: sinal alto|2|tbi
+P0125|Motor demora a aquecer para o controle de mistura|1|termo
+P0128|Motor não atinge a temperatura de trabalho|1|termo
+P0130|Sonda lambda antes do catalisador: falha no circuito|2|sonda
+P0131|Sonda lambda antes do catalisador: sinal baixo|2|sonda
+P0132|Sonda lambda antes do catalisador: sinal alto|2|sonda
+P0133|Sonda lambda antes do catalisador: resposta lenta|2|sonda
+P0134|Sonda lambda antes do catalisador: sem atividade|2|sonda
+P0135|Sonda lambda antes do catalisador: falha no aquecedor|1|sonda
+P0136|Sonda lambda depois do catalisador: falha no circuito|1|sonda
+P0137|Sonda lambda depois do catalisador: sinal baixo|1|sonda
+P0138|Sonda lambda depois do catalisador: sinal alto|1|sonda
+P0139|Sonda lambda depois do catalisador: resposta lenta|1|sonda
+P0140|Sonda lambda depois do catalisador: sem atividade|1|sonda
+P0141|Sonda lambda depois do catalisador: falha no aquecedor|1|sonda
+P0170|Correção de combustível com defeito (banco 1)|2|pobre
+P0171|Mistura pobre: ar demais ou combustível de menos (banco 1)|2|pobre
+P0172|Mistura rica: combustível demais ou ar de menos (banco 1)|2|rica
+P0174|Mistura pobre: ar demais ou combustível de menos (banco 2)|2|pobre
+P0175|Mistura rica: combustível demais ou ar de menos (banco 2)|2|rica
+P0190|Sensor de pressão do combustível: falha no circuito|2|comb
+P0191|Sensor de pressão do combustível: leitura fora do esperado|2|comb
+P0192|Sensor de pressão do combustível: sinal baixo|2|comb
+P0193|Sensor de pressão do combustível: sinal alto|2|comb
+P0200|Circuito dos bicos injetores com falha|2|bico
+P0217|Motor superaquecido|3|arref
+P0220|Sensor 2 da borboleta ou do pedal: falha no circuito|2|tbi
+P0221|Sensor 2 da borboleta ou do pedal: leitura fora do esperado|2|tbi
+P0222|Sensor 2 da borboleta ou do pedal: sinal baixo|2|tbi
+P0223|Sensor 2 da borboleta ou do pedal: sinal alto|2|tbi
+P0230|Circuito da bomba de combustível com falha|2|comb
+P0234|Turbo com pressão acima do limite|3|turbo
+P0299|Turbo com pressão abaixo do esperado|2|turbo
+P0300|Falha de combustão em vários cilindros|3|ign
+P0325|Sensor de detonação: falha no circuito|2|deton
+P0327|Sensor de detonação: sinal baixo|2|deton
+P0328|Sensor de detonação: sinal alto|2|deton
+P0335|Sensor de rotação do virabrequim: falha no circuito|3|rot
+P0336|Sensor de rotação do virabrequim: leitura fora do esperado|3|rot
+P0340|Sensor de fase do comando: falha no circuito|2|rot
+P0341|Sensor de fase do comando: leitura fora do esperado|2|rot
+P0400|Recirculação de gases (EGR): fluxo incorreto|1|egr
+P0401|Recirculação de gases (EGR): fluxo insuficiente|1|egr
+P0402|Recirculação de gases (EGR): fluxo excessivo|2|egr
+P0403|Válvula EGR: falha elétrica|1|egr
+P0420|Catalisador com eficiência baixa (banco 1)|1|cat
+P0430|Catalisador com eficiência baixa (banco 2)|1|cat
+P0440|Sistema de vapores do tanque com defeito|1|evap
+P0441|Vapores do tanque: fluxo de purga incorreto|1|evap
+P0442|Vapores do tanque: vazamento pequeno|1|evap
+P0443|Válvula de purga do cânister: falha elétrica|1|evap
+P0444|Válvula de purga do cânister: circuito aberto|1|evap
+P0445|Válvula de purga do cânister: curto-circuito|1|evap
+P0455|Vapores do tanque: vazamento grande|1|evap
+P0460|Sensor de nível de combustível: falha no circuito|1|nivel
+P0461|Sensor de nível de combustível: leitura fora do esperado|1|nivel
+P0462|Sensor de nível de combustível: sinal baixo|1|nivel
+P0463|Sensor de nível de combustível: sinal alto|1|nivel
+P0480|Eletroventilador, circuito 1: falha elétrica|2|arref
+P0481|Eletroventilador, circuito 2: falha elétrica|2|arref
+P0500|Sensor de velocidade do veículo com falha|2|vel
+P0501|Sensor de velocidade: leitura fora do esperado|2|vel
+P0505|Controle de marcha lenta com falha|2|lenta
+P0506|Marcha lenta abaixo do esperado|1|lenta
+P0507|Marcha lenta acima do esperado|1|lenta
+P0520|Sensor de pressão do óleo: falha no circuito|2|oleo
+P0521|Sensor de pressão do óleo: leitura fora do esperado|2|oleo
+P0522|Sensor de pressão do óleo: sinal baixo|2|oleo
+P0523|Sensor de pressão do óleo: sinal alto|2|oleo
+P0524|Pressão do óleo baixa demais|3|oleo
+P0560|Tensão do sistema elétrico com falha|2|bat
+P0562|Tensão do sistema elétrico baixa|2|bat
+P0563|Tensão do sistema elétrico alta|2|bat
+P0571|Interruptor do pedal de freio: falha no circuito|2|freio
+P0600|Falha de comunicação interna do módulo|2|ecu
+P0601|Módulo de injeção: erro de memória|2|ecu
+P0603|Módulo de injeção: erro na memória de adaptação|2|ecu
+P0604|Módulo de injeção: erro de memória RAM|2|ecu
+P0605|Módulo de injeção: erro de memória ROM|2|ecu
+P0606|Módulo de injeção: falha no processador|2|ecu
+P0620|Controle do alternador com falha|2|bat
+P0627|Relé ou controle da bomba de combustível: circuito aberto|2|comb
+P0638|Atuador da borboleta fora da faixa|2|tbi
+P0641|Tensão de 5 V dos sensores (A) com falha|2|cinco
+P0651|Tensão de 5 V dos sensores (B) com falha|2|cinco
+P0685|Relé principal da injeção: circuito aberto|2|ecu
+P0700|Câmbio automático registrou uma falha|2|cambio
+P0705|Sensor de posição da alavanca do câmbio com falha|2|cambio
+P0715|Sensor de rotação de entrada do câmbio com falha|2|cambio
+P0720|Sensor de rotação de saída do câmbio com falha|2|cambio
+P0730|Relação de marcha incorreta no câmbio|3|cambio
+P0740|Embreagem do conversor de torque: falha no circuito|2|cambio
+P0741|Embreagem do conversor de torque não acopla|2|cambio
+P0750|Solenoide A de mudança de marcha com falha|2|cambio
+P2002|Filtro de partículas (DPF) com eficiência baixa|2|dpf
+P2096|Mistura pobre depois do catalisador|1|pobre
+P2097|Mistura rica depois do catalisador|1|rica
+P2101|Motor da borboleta eletrônica com falha|2|tbi
+P2111|Borboleta eletrônica travada aberta|3|tbi
+P2112|Borboleta eletrônica travada fechada|3|tbi
+P2122|Sensor do pedal do acelerador (D): sinal baixo|2|pedal
+P2123|Sensor do pedal do acelerador (D): sinal alto|2|pedal
+P2127|Sensor do pedal do acelerador (E): sinal baixo|2|pedal
+P2128|Sensor do pedal do acelerador (E): sinal alto|2|pedal
+P2135|Sensores da borboleta não concordam entre si|2|tbi
+P2138|Sensores do pedal do acelerador não concordam entre si|2|pedal
+P2177|Mistura pobre acelerando|2|pobre
+P2178|Mistura rica acelerando|2|rica
+P2187|Mistura pobre em marcha lenta|2|pobre
+P2188|Mistura rica em marcha lenta|2|rica
+P2195|Sonda lambda antes do catalisador travada em pobre|2|sonda
+P2196|Sonda lambda antes do catalisador travada em rica|2|sonda
+P2263|Turbo com desempenho fora do esperado|2|turbo
+P242F|Filtro de partículas (DPF) entupido por cinzas|2|dpf
+P2463|Filtro de partículas (DPF) com excesso de fuligem|2|dpf
+U0001|Rede CAN de alta velocidade com falha|2|rede
+U0073|Rede de comunicação do veículo desligada|2|rede
+U0100|Sem comunicação com o módulo do motor|3|rede
+U0101|Sem comunicação com o módulo do câmbio|2|rede
+U0121|Sem comunicação com o módulo do ABS|2|rede
+U0140|Sem comunicação com o módulo da carroceria|2|rede
+U0151|Sem comunicação com o módulo do airbag|2|rede
+U0155|Sem comunicação com o painel de instrumentos|1|rede`;
+const VER={vvt:'Nível e estado do óleo; válvula solenoide do comando e a telinha dela; chicote e conector.',
+sinc:'Correia ou corrente de comando (ponto e esticador); sensores de rotação e de fase. Não insista na partida até conferir.',
+sonda:'Chicote e conector da sonda; fusível do aquecedor; vazamento no escape; por último, a própria sonda.',
+ar:'Entrada falsa de ar; borboleta suja; sensores MAP e MAF.',comb:'Filtro e bomba de combustível; relé e fusível; pressão da linha com manômetro.',
+maf:'Filtro de ar; mangueira solta depois do sensor; sensor sujo; conector.',map:'Mangueira ou vedação do sensor; conector; vazamento de vácuo.',
+temp:'Conector e fio do sensor; nível do líquido de arrefecimento; resistência do sensor.',tbi:'Corpo de borboleta sujo; conector e chicote; refazer a adaptação da borboleta depois da limpeza.',
+termo:'Válvula termostática travada aberta; nível do líquido; sensor de temperatura.',pobre:'Entrada falsa de ar; pressão de combustível; bicos sujos; sensor MAP ou MAF.',
+rica:'Bico pingando; pressão de combustível alta; filtro de ar entupido; válvula do cânister travada aberta.',bico:'Conector e chicote do bico; resistência do bico; alimentação elétrica.',
+arref:'Pare e deixe esfriar. Nunca abra o reservatório quente. Confira nível, vazamento, ventoinha, relé e bomba d\'água.',turbo:'Mangueiras de pressão; válvula de alívio (wastegate); solenoide de controle; vazamentos.',
+ign:'Velas, cabos e bobina; depois bico e compressão do cilindro. Com a luz piscando, evite rodar: pode danificar o catalisador.',deton:'Qualidade do combustível; aperto e conector do sensor.',
+rot:'Conector e distância do sensor; roda fônica; chicote perto de partes quentes.',egr:'Válvula carbonizada; mangueiras de vácuo; conector.',
+cat:'Vazamento no escape e sondas primeiro; falhas de combustão antigas; só depois condene o catalisador.',evap:'Tampa do tanque; mangueiras; válvula do cânister.',nivel:'Boia do tanque; conector da bomba.',
+vel:'Sensor de velocidade; conector; sensores de roda, quando o sinal vem do ABS.',lenta:'Borboleta suja; entrada falsa de ar; atuador de marcha lenta.',
+oleo:'Pare o motor e confira o nível do óleo. Meça a pressão com manômetro antes de trocar o sensor.',bat:'Bateria e bornes; alternador e correia; aterramento.',freio:'Interruptor do pedal e regulagem; lâmpadas de freio; fusível.',
+ecu:'Bateria, aterramentos e relé principal antes de condenar o módulo.',cinco:'Sensor em curto puxando os 5 V: desconecte um por vez e veja se volta.',cambio:'Nível e estado do fluido; conector do câmbio; leia o módulo do câmbio com scanner completo.',
+pedal:'Conector e chicote do pedal; sensor do pedal.',dpf:'Regeneração do filtro; trajetos curtos demais; sensor de pressão diferencial.',rede:'Bateria fraca; conectores e aterramentos; módulo desligando a rede.'};
+const DTC={};for(const l of DTC_TXT.split('\n')){const[c,d,g,v]=l.split('|');DTC[c]={d,g:+g,v}}
+for(let i=1;i<=12;i++){const n=String(i).padStart(2,'0');DTC['P03'+n]={d:`Falha de combustão no cilindro ${i}`,g:3,v:'ign'};
+ if(i<9){DTC['P020'+i]={d:`Bico injetor do cilindro ${i}: falha no circuito`,g:2,v:'bico'};DTC['P035'+i]={d:`Bobina de ignição ${String.fromCharCode(64+i)}: falha no circuito`,g:2,v:'ign'}}}
+const explica=c=>{if(DTC[c])return{...DTC[c],v:VER[DTC[c].v]};
+ const s={P:'motor ou câmbio',C:'chassi (freios, direção, suspensão)',B:'carroceria (airbag, ar, conforto)',U:'comunicação entre módulos'}[c[0]],fab=/^(P1|P3[0-3]|[CB][12]|U[12])/.test(c);
+ return{d:fab?'Código próprio da montadora':'Código sem descrição neste app',g:0,v:`Área: ${s}. ${fab?'O significado muda conforme a marca; consulte o manual do modelo.':'Pesquise o código junto com o modelo do carro.'}`}};
+if(typeof module!=='undefined')module.exports={DTC,VER,explica};
+</script>
+<script>
+// Conversa com o adaptador ELM327. O transporte (Bluetooth ou simulação) só precisa de write(texto) e onData.
+const hx=p=>p.toString(16).padStart(2,'0').toUpperCase(),codigo=(a,b)=>'PCBU'[a>>6]+(a>>4&3)+(a&15).toString(16).toUpperCase()+hx(b);
+// últimas conversas com o adaptador, para investigar problema de conexão
+const REG=[],anota=x=>{REG.push(x);if(REG.length>400)REG.shift()};
+class Elm{
+ constructor(t){this.t=t;this.buf='';this.fila=Promise.resolve();this.can=true;this.hl=3;t.onData=s=>{this.buf+=s;if(this.buf.includes('>')&&this.fim){const f=this.fim;this.fim=null;const r=this.buf.split('>')[0];this.buf='';f(r)}}}
+ cmd(c,ms=5000){const p=this.fila.then(()=>new Promise((ok,no)=>{this.buf='';const t0=Date.now(),k=setTimeout(()=>{this.fim=null;anota(`${c} > SEM RESPOSTA em ${ms} ms [${this.buf.trim()}]`);no(Error('sem resposta do adaptador'))},ms);this.fim=r=>{clearTimeout(k);anota(`${c} > ${r.trim().replace(/[\r\n]+/g,' | ')} (${Date.now()-t0} ms)`);ok(r)};Promise.resolve(this.t.write(c+'\r')).catch(e=>{clearTimeout(k);this.fim=null;no(e)})}));this.fila=p.catch(()=>{});return p}
+ async iniciar(){await this.cmd('ATZ',7000);await this.ajustar();
+  const r=await this.cmd('0100',20000);if(!/41 ?00/.test(r))throw Error('carro');
+  const n=(await this.cmd('ATDPN')).replace(/[^0-9A-F]/gi,'').slice(-1).toUpperCase(),l=r.replace(/ /g,'');
+  // o cabeçalho da resposta diz a rede; clones baratos às vezes não respondem ao ATDPN
+  if(/(^|[\r\n.])7E[89A-F]0[0-7]4100/i.test(l)){this.can=true;this.hl=3}else if(/18DAF1[0-9A-F]{2}0[0-7]4100/i.test(l)){this.can=true;this.hl=8}else{this.can=/[6-9A-C]/.test(n);this.hl=/[79A]/.test(n)?8:3}this.prot=n;this.pids=new Set();
+  for(let b=0;b<=0x40;b+=0x20){const x=b?await this.pid(b):this.uma(r,[0x41,0]);if(!x)break;x.slice(0,4).forEach((v,i)=>{for(let j=0;j<8;j++)if(v&(128>>j))this.pids.add(b+i*8+j+1)});if(!this.pids.has(b+0x20))break}}
+ async ajustar(){for(const c of['ATE0','ATL0','ATS0','ATH1','ATAT1','ATSP0'])await this.cmd(c)}
+ // na partida o adaptador pode reiniciar e perder os ajustes
+ async retomar(){await this.ajustar();const r=await this.cmd('0100',20000);if(!/41 ?00/.test(r))throw Error('carro')}
+ // separa a resposta por módulo e remonta mensagens longas
+ ler(raw){const ecu={};for(let l of raw.split(/[\r\n]+/)){l=l.replace(/SEARCHING\.*|BUS INIT:? ?\.*(OK)?/g,'').replace(/\s/g,'');if(!/^[0-9A-F]{6,}$/i.test(l))continue;
+   if(this.can){const id=l.slice(0,this.hl),b=(l.slice(this.hl).match(/../g)||[]).map(x=>parseInt(x,16)),t=b[0]>>4;
+    if(t===0)(ecu[id]??=[]).push(b.slice(1,1+(b[0]&15)));
+    else if(t===1){(ecu[id]??=[]).push(Object.assign(b.slice(2),{len:(b[0]&15)<<8|b[1]}))}
+    else if(t===2){const m=ecu[id]?.at(-1);if(m?.len)m.push(...b.slice(1))}}
+   else{const b=l.match(/../g).map(x=>parseInt(x,16));(ecu[b[2]]??=[]).push(b.slice(3,-1))}}
+  return Object.entries(ecu).flatMap(([id,ms])=>ms.map(m=>({id,b:m.len?m.slice(0,m.len):[...m]})))}
+ uma(raw,pre){const m=this.ler(raw).find(x=>pre.every((v,i)=>x.b[i]===v));return m?m.b.slice(pre.length):null}
+ async pid(p){return this.uma(await this.cmd('01'+hx(p)),[0x41,p])}
+ async codigos(modo){const ms=this.ler(await this.cmd(modo,8000)).filter(x=>x.b[0]===parseInt(modo,16)+0x40);if(!ms.length)return null;
+  const s=new Set();for(const m of ms){const d=m.b.slice(this.can?2:1);for(let i=0;i+1<d.length;i+=2)if(d[i]||d[i+1])s.add(codigo(d[i],d[i+1]))}return[...s]}
+ // dados congelados pelo módulo no momento da falha (quadro 0)
+ async congelado(){const q=async p=>{const b=this.uma(await this.cmd('02'+hx(p)+'00'),[0x42,p]);return b?b.slice(1):null},c=await q(2);if(!c||c.length<2||!(c[0]||c[1]))return null;
+  const m=await q(0),d={};for(const p of CONG){if(m&&!(m[p-1>>3]&128>>(p-1&7)))continue;const b=await q(p);if(b?.length)d[p]=VAL[p](b)}return{c:codigo(c[0],c[1]),d}}
+ async foto(){const d={};for(const p of FOTO)if(this.pids.has(p)){const b=await this.pid(p);if(b?.length)d[p]=VAL[p](b)}return d}
+ // tensão medida no próprio conector do carro
+ async tensao(){const m=(await this.cmd('ATRV',2500)).match(/(\d{1,2}\.\d+)/);if(m)return+m[1];if(!this.pids.has(0x42))return null;const b=await this.pid(0x42);return b?VAL[0x42](b):null}
+ async luz(){const b=await this.pid(1);return b?{acesa:!!(b[0]&128),n:b[0]&127}:null}
+ async chassi(){const ms=this.ler(await this.cmd('0902',8000)).filter(x=>x.b[0]===0x49&&x.b[1]===2);const s=ms.flatMap(m=>m.b.slice(3)).filter(c=>c>32&&c<127).map(c=>String.fromCharCode(c)).join('');return s.length>=17?s.slice(-17):''}
+ async apagar(){const r=await this.cmd('04',10000);return this.ler(r).some(x=>x.b[0]===0x44)}
+}
+// adaptador Bluetooth de baixa energia (BLE)
+const SERV=[0x18f0,0xfff0,0xffe0,'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
+async function ligarBLE(caiu){const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SERV});dev.addEventListener('gattserverdisconnected',caiu);
+ const g=await dev.gatt.connect();let rx,tx;for(const s of await g.getPrimaryServices()){const cs=await s.getCharacteristics();const n=cs.find(c=>c.properties.notify||c.properties.indicate),w=cs.find(c=>c.properties.write||c.properties.writeWithoutResponse);if(n&&w){rx=n;tx=w;break}}
+ if(!tx){dev.gatt.disconnect();throw Error('adaptador')}
+ const t={nome:dev.name||'Adaptador',onData(){},async write(s){const b=new TextEncoder().encode(s);for(let i=0;i<b.length;i+=20){const p=b.slice(i,i+20);tx.properties.write?await tx.writeValueWithResponse(p):await tx.writeValueWithoutResponse(p)}},fechar(){dev.removeEventListener('gattserverdisconnected',caiu);dev.gatt.disconnect()}};
+ rx.addEventListener('characteristicvaluechanged',e=>t.onData(new TextDecoder().decode(e.target.value)));await rx.startNotifications();return t}
+// adaptador Bluetooth comum (clássico, SPP), já pareado nas configurações do Android. Precisa do Chrome 138 ou mais novo
+async function ligarSerial(caiu,porta){const p=porta||await navigator.serial.requestPort();await p.open({baudRate:38400});
+ const w=p.writable.getWriter(),r=p.readable.getReader(),d=new TextDecoder(),e=new TextEncoder();let vivo=true;
+ const t={nome:'Adaptador Bluetooth',onData(){},write:s=>w.write(e.encode(s)),async fechar(){if(!vivo)return;vivo=false;try{await r.cancel()}catch{}try{r.releaseLock();w.releaseLock();await p.close()}catch{}}};
+ (async()=>{try{while(vivo){const{value,done}=await r.read();if(done)break;t.onData(d.decode(value,{stream:true}))}}catch{}if(vivo){await t.fechar();caiu()}})();return t}
+// carro de mentira: responde como um ELM327 de verdade
+class Simulado{constructor(){this.nome='Simulação';this.t0=Date.now();this.motor=true;this.alvo=0;this.queda=0;this.cod=['0301','0420'];this.pend=['0171'];this.onData=()=>{}}
+ write(s){setTimeout(()=>this.onData(this.resp(s.trim())+'\r\r>'),25)}fechar(){}
+ resp(c){const h=(...b)=>b.map(x=>Math.max(0,Math.min(255,Math.round(x))).toString(16).padStart(2,'0').toUpperCase()).join(''),t=(Date.now()-this.t0)/1000,m=this.motor,a=m?Math.max(0,Math.sin(t/3))**3:0,giro=this.alvo||860+a*3100,rpm=m?giro+Math.random()*25:0,lt=giro>1800?3:14,V0=Date.now()<this.queda?10.4:m?14.1:12.5;
+  const um=(...b)=>'7E8'+h(b.length,...b);
+  const longa=b=>{const x=['7E8'+h(0x10,b.length,...b.slice(0,6))];for(let i=6,n=1;i<b.length;i+=7,n++)x.push('7E8'+h(0x20|n&15,...b.slice(i,i+7)));return x.join('\r')};
+  if(c==='ATZ')return'ELM327 v1.5';if(c==='ATDPN')return'A6';if(c==='ATRV')return(V0+Math.random()*.1).toFixed(1)+'V';if(c.startsWith('AT'))return'OK';
+  const lista=(k,l)=>{const b=[k,l.length,...l.flatMap(x=>[parseInt(x.slice(0,2),16),parseInt(x.slice(2),16)])];return b.length>7?longa(b):um(...b)};
+  if(c==='03')return lista(0x43,this.cod);if(c==='07')return lista(0x47,this.pend);if(c==='0A')return lista(0x4A,[]);
+  if(c==='04'){this.cod=[];this.pend=[];return um(0x44)}
+  if(c.startsWith('02')){const p=parseInt(c.slice(2,4),16),Q={0:[0x7E,0x3E,0x80,0],2:this.cod.length?[parseInt(this.cod[0].slice(0,2),16),parseInt(this.cod[0].slice(2),16)]:[0,0],4:[66],5:[129],6:[136],7:[146],0xB:[41],0xC:[14,40],0xD:[0],0xF:[79],0x11:[38]};return Q[p]?um(0x42,p,0,...Q[p]):'NO DATA'}
+  if(c==='0902')return longa([0x49,2,1,...[...'9BWSIMULAD0000001'].map(x=>x.charCodeAt(0))]);
+  const p=parseInt(c.slice(2),16),bits=(b,l)=>{const r=[0,0,0,0];l.forEach(x=>{const i=x-b-1;r[i>>3]|=128>>(i&7)});return r},A=x=>x*255/100;
+  const V={0:()=>bits(0,[1,3,4,5,6,7,0xB,0xC,0xD,0xF,0x11,0x1F,0x20]),0x20:()=>bits(0x20,[0x2F,0x33,0x40]),0x40:()=>bits(0x40,[0x42,0x52]),1:()=>[(this.cod.length?128:0)|this.cod.length,7,0x65,0],4:()=>[A(m?22+a*45:0)],5:()=>[40+Math.min(91,68+t/3)],6:()=>[128+Math.sin(t)*4],7:()=>[128*(1+lt/100)],3:()=>[2,0],0x1F:()=>{const x=900+t;return[x/256|0,x%256|0]},0x33:()=>[91],0xB:()=>[m?34+a*50:92],
+   0xC:()=>[Math.floor(rpm*4/256),(rpm*4)%256],0xD:()=>[m?a*62:0],0xF:()=>[40+31],0x11:()=>[A(m?14+a*38:14)],0x2F:()=>[A(58)],0x42:()=>{const v=V0*1000+Math.random()*60;return[Math.floor(v/256),v%256]},0x52:()=>[A(84)]};
+  return c.startsWith('01')&&V[p]?um(0x41,p,...V[p]()):'NO DATA'}}
+const PID=[[0x0D,'Velocidade','km/h',b=>b[0],200],[0x05,'Água do motor','°C',b=>b[0]-40,130,v=>v>108],[0x42,'Bateria','V',b=>(b[0]*256+b[1])/1000,16,v=>v<11.8||v>15.2],[0x04,'Carga do motor','%',b=>b[0]/2.55,100],[0x11,'Borboleta','%',b=>b[0]/2.55,100],[0x0B,'Pressão do coletor','kPa',b=>b[0],255],[0x0F,'Ar admitido','°C',b=>b[0]-40,80],[0x06,'Correção rápida','%',b=>b[0]/1.28-100,50,v=>Math.abs(v)>20],[0x07,'Correção lenta','%',b=>b[0]/1.28-100,50,v=>Math.abs(v)>15],[0x2F,'Combustível','%',b=>b[0]/2.55,100,v=>v<10],[0x52,'Etanol no tanque','%',b=>b[0]/2.55,100],[0x5C,'Óleo do motor','°C',b=>b[0]-40,150,v=>v>130]];
+const VAL=Object.fromEntries(PID.map(p=>[p[0],p[3]]));Object.assign(VAL,{0x0C:b=>(b[0]*256+b[1])/4,0x03:b=>b[0],0x10:b=>(b[0]*256+b[1])/100,0x1F:b=>b[0]*256+b[1],0x33:b=>b[0]});
+const CONG=[0x0C,0x0D,0x05,0x04,0x11,0x0B,0x0F,0x06,0x07],FOTO=[0x0C,0x0D,0x05,0x04,0x0B,0x11,0x0F,0x06,0x07,0x42,0x10,0x1F,0x33];
+const NOME={0x0C:['Rotação','rpm'],...Object.fromEntries(PID.map(p=>[p[0],[p[1],p[2]]]))};
+if(typeof module!=='undefined')module.exports={Elm,Simulado,PID,VAL,NOME};
+</script>
+<script>
+// Diagnóstico cruzado: junta códigos, dados ao vivo, momento da falha e teste de mistura.
+// Cada regra devolve um título, os indícios que ela usou e o próximo passo.
+const POBRE=['P0171','P0174','P2096','P2177','P2187'],RICA=['P0172','P0175','P2097','P2178','P2188'];
+const num=(v,d=0)=>v.toLocaleString('pt-BR',{maximumFractionDigits:d,minimumFractionDigits:d}),pc=v=>(Math.round(v)>0?'+':'')+num(v)+'%';
+function analisar(r){
+ const cs=(r.cods||[]).map(x=>x.c),h=(...l)=>l.flat().filter(c=>cs.includes(c)),L=r.live||{},F=r.ff?.d||{},M=r.mist,o=[],add=(p,t,ev,f,teste)=>o.push({p,t,ev:ev.filter(Boolean),f,teste});
+ const rpm=L[0x0C],on=rpm>300,agua=L[5],ar=L[0x0F],volt=L[0x42],trim=on&&L[6]!=null&&L[7]!=null?L[6]+L[7]:null;
+ const cil=cs.filter(c=>/^P03(0[1-9]|1[0-2])$/.test(c)).map(c=>+c.slice(3)),varios=h('P0300').length>0||cil.length>1,pobre=h(POBRE),rica=h(RICA),U=cs.filter(c=>c[0]==='U');
+ const sTemp=h('P0115','P0116','P0117','P0118'),sAr=h('P0110','P0111','P0112','P0113');
+ // riscos imediatos
+ if(h('P0217').length||agua>108&&agua<130&&!sTemp.length)add(0,'Pare: motor quente demais',[agua!=null&&`Água do motor em ${num(agua)} °C na leitura`,h('P0217').length&&'O módulo registrou superaquecimento (P0217)'],'Desligue e deixe esfriar. Não abra o reservatório quente. Depois confira nível, vazamento e ventoinha.');
+ if(h('P0524').length)add(0,'Pare: pressão do óleo baixa',['Código P0524 registrado'],'Desligue o motor e confira o nível. Só volte a ligar depois de medir a pressão com manômetro.');
+ // elétrica primeiro, porque engana os outros sensores
+ if(on&&volt<12.8||h('P0562').length)add(1,'Comece pela parte elétrica',[volt!=null&&`Tensão de ${num(volt,1)} V com o motor ${on?'ligado':'desligado'}`,h('P0562').length&&'Código de tensão baixa (P0562)',U.length&&`Códigos de comunicação (${U.join(', ')}) podem ser só consequência`],'Faça o teste na aba Bateria. Tensão baixa cria falhas falsas em outros sistemas.');
+ else if(on&&volt>15.2||h('P0563').length)add(1,'Tensão alta demais',[volt!=null&&`${num(volt,1)} V na leitura`,h('P0563').length&&'Código P0563 registrado'],'Confira o regulador do alternador. Tensão alta pode queimar módulos e lâmpadas.');
+ else if(U.length>1)add(2,'Comunicação entre módulos',[`Códigos ${U.join(', ')}`],'Confira bateria, aterramentos e fusíveis antes de suspeitar de um módulo.');
+ {const v=h('P0641','P0651'),s=cs.filter(c=>/^P0(10[5-8]|12[0-3]|22[0-3]|19[0-3])$|^P21(2[2378]|3[58])$/.test(c));if(v.length&&s.length)add(1,'Um sensor em curto pode estar derrubando os outros',[`${v.join(', ')} indica falha na alimentação de 5 V`,`${s.join(', ')}: sensores que costumam usar essa alimentação`],'Desconecte um sensor por vez, com a chave desligada, e veja quando os 5 V voltam.')}
+ {const a=h('P0335','P0336'),b=h('P0340','P0341');if(h('P0016').length||a.length&&b.length)add(1,'Confira o ponto do motor',[h('P0016').length?'P0016: virabrequim e comando fora de sincronismo':`${[...a,...b].join(', ')}: os sensores de rotação e de fase falharam juntos`],'Veja a correia ou corrente antes de trocar sensor. Não insista na partida.')}
+ // sensores de temperatura: o valor lido mostra o tipo de defeito
+ const sensor=(l,v,n)=>{if(!l.length||v==null)return;
+  if(v<=-35)add(2,`${n}: fio aberto ou conector solto`,[`Código ${l.join(', ')}`,`O sensor marca ${num(v)} °C, valor de circuito aberto`],'Confira o conector e os fios antes de trocar o sensor.');
+  else if(v>=125)add(2,`${n}: fio em curto ou sensor ruim`,[`Código ${l.join(', ')}`,`O sensor marca ${num(v)} °C, valor de curto-circuito`],'Com a chave desligada, desconecte o sensor e leia de novo. Se cair para perto de -40 °C, troque o sensor. Se não mudar, o defeito é no chicote.')};
+ sensor(sTemp,agua,'Temperatura do motor');sensor(sAr,ar,'Temperatura do ar');
+ // combustão
+ if(cil.length===1&&!h('P0300').length)add(2,`Comece pelo cilindro ${cil[0]}`,['A falha está em um cilindro só, o que aponta para vela, cabo, bobina ou bico dele',pobre.length&&`Essa falha também pode fazer a sonda acusar mistura pobre (${pobre.join(', ')})`],`Com o motor desligado e frio, troque a vela e a bobina (ou o cabo) do cilindro ${cil[0]} com as de outro. Se a falha mudar de cilindro, você achou a peça. Se ficar, teste o bico.`);
+ else if(varios)add(2,'Procure uma causa comum aos cilindros',[cil.length?`Falha nos cilindros ${cil.join(', ')}`:'Falha em vários cilindros (P0300)',pobre.length&&`Há mistura pobre junto (${pobre.join(', ')}), que atinge todos os cilindros`,rica.length&&`Há mistura rica junto (${rica.join(', ')})`],pobre.length?'Resolva a mistura pobre primeiro: entrada de ar e pressão de combustível.':'Confira qualidade do combustível, pressão da linha, bobina e velas gastas.');
+ // mistura
+ const mapa=L[0x10]==null&&L[0x0B]!=null;
+ if(M){const l=M.l,a=M.a,ev=[`Marcha lenta: correção de ${pc(l)}`,`Perto de 2.500 rpm: correção de ${pc(a)}`],flex=' Se mudou de etanol para gasolina (ou o contrário) há pouco, rode alguns quilômetros e repita.';
+  if(l>=10&&a>=10)add(3,'Falta combustível em qualquer rotação',ev,'Meça a pressão da linha; depois veja filtro, bomba e bicos.'+flex);
+  else if(l>=10)add(3,'Provável entrada falsa de ar',ev,'Procure mangueira de vácuo solta, junta do coletor, servo-freio e válvula do cânister.'+(mapa?' Este carro mede o ar pelo sensor MAP, então confira também os bicos e o próprio MAP.':''));
+  else if(a>=10)add(3,'Falta combustível quando o motor exige',ev,'Meça a pressão acelerando; depois veja filtro e bomba.'+(mapa?'':' Confira também se o sensor MAF está sujo.'));
+  else if(l<=-10&&a<=-10)add(3,'Combustível demais em qualquer rotação',ev,'Confira a pressão da linha, os bicos e os sensores MAP e de temperatura.'+flex);
+  else if(l<=-10)add(3,'Combustível a mais na marcha lenta',ev,'Suspeite de bico pingando ou válvula do cânister travada aberta.');
+  else if(a<=-10)add(3,'Combustível a mais acelerando',ev,'Confira a pressão da linha, o regulador e os bicos.');
+  else add(3,'A mistura está normal agora',ev,pobre.length||rica.length?'A falha pode ser intermitente ou já ter sido resolvida. Compare com os dados do momento da falha.':'Nada a fazer na mistura.')}
+ else if(pobre.length||rica.length)add(3,pobre.length?'Mistura pobre: descubra se é ar ou combustível':'Mistura rica: descubra a origem',[`Código ${[...pobre,...rica].join(', ')}`,trim!=null&&`Correção de ${pc(trim)} na leitura`],'O teste de mistura compara a marcha lenta com 2.500 rpm e aponta a origem mais provável.',1);
+ else if(trim!=null&&Math.abs(trim)>=18)add(4,`Mistura ${trim>0?'pobre':'rica'}, ainda sem código`,[`Correção de ${pc(trim)}; o normal fica perto de zero, até uns 10%`],'Vale fazer o teste de mistura antes que a luz acenda.',1);
+ // arrefecimento e MAP
+ if(h('P0125','P0128').length&&agua!=null)add(3,'Provável válvula termostática aberta',[`Código ${h('P0125','P0128').join(', ')}`,`Água em ${num(agua)} °C${on&&L[0x1F]?` com ${num(L[0x1F]/60)} min de motor ligado`:''}`],agua<75&&on&&L[0x1F]>900?'O motor já deveria estar quente. Confira o nível do líquido e depois a termostática.':'Ligue o motor por 15 minutos e leia de novo. Se não passar de 75 °C, confira a termostática.');
+ {const m=h('P0105','P0106','P0107','P0108'),v=L[0x0B];if(m.length&&v!=null)add(3,on?v>60?'Vácuo fraco ou sensor MAP com defeito':'Sensor MAP coerente na leitura':v<70?'Sensor MAP com leitura errada':'Sensor MAP coerente com motor parado',[`Código ${m.join(', ')}`,`O sensor marca ${num(v)} kPa com o motor ${on?'ligado':'desligado'}`],on?v>60?'Na marcha lenta o normal fica perto de 25 a 45 kPa. Procure vazamento de vácuo e confira a mangueira do sensor.':'O defeito pode ser intermitente. Confira conector e chicote do sensor.':v<70?'Com o motor parado ele deveria marcar a pressão do ar, entre 85 e 102 kPa conforme a altitude. Confira conector e sensor.':'Ligue o motor e leia de novo para comparar.')}
+ // consequência, por último
+ {const c=h('P0420','P0430'),comb=cil.length>0||varios;if(c.length&&(comb||pobre.length||rica.length))add(5,'Não troque o catalisador ainda',[`${c.join(', ')} apareceu junto com falha de ${comb?'combustão':'mistura'}, que pode enganar o teste ou danificar o catalisador`],'Resolva as outras falhas, apague os códigos e rode alguns dias. Investigue o catalisador só se o código voltar.')}
+ return o.sort((a,b)=>a.p-b.p)}
+
+// teste de bateria: tensão em repouso, mínima na partida e com motor ligado
+function vereditoBat(b){const f={};
+ if(b.rep!=null)f.rep=b.rep>=12.4?[1,'Carga boa']:b.rep>=12?[2,'Carga parcial']:[3,'Descarregada'];
+ if(b.part!=null)f.part=b.part>=9.6?[1,'Aguentou a partida']:[3,'Caiu demais'];
+ if(b.carga!=null)f.carga=b.carga>15?[3,'Tensão alta demais']:b.carga>=13.3?[1,'Carregando bem']:b.carga>=12.8?[2,'Carga fraca']:[3,'Não está carregando'];
+ const R=f.rep?.[0],P=f.part?.[0],K=f.carga?.[0];let t='',d='';
+ if(R&&P&&K){
+  if(b.carga>15){t='Regulador do alternador com suspeita';d='Tensão acima de 15 V pode danificar a bateria e os módulos. Confirme com multímetro logo.'}
+  else if(K===3){t='Alternador com suspeita';d='Confira correia, bornes e fusível principal antes de trocar o alternador. Bateria nova não resolve se ele não carrega.'}
+  else if(R===1&&P===3){t='Bateria fraca ou mau contato';d='Ela tem tensão em repouso, mas cai demais na partida. Limpe e aperte os bornes e repita. Se continuar, faça um teste de carga na bateria.'}
+  else if(R>1){t=P===3?'Bateria descarregada':'Bateria com pouca carga';d='Carregue a bateria por completo e repita. Se voltar a cair com o carro parado, a bateria está no fim ou há fuga de corrente.'}
+  else if(K===2){t='Bateria boa, carga fraca';d='Repita com os faróis ligados. Carros com alternador inteligente ou start-stop baixam a carga de propósito; nos outros, confira correia e bornes.'}
+  else{t='Bateria e alternador bons';d='As três medidas estão dentro do normal.'}}
+ return{f,t,d}}
+if(typeof module!=='undefined')module.exports={analisar,vereditoBat};
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('scan-'+k))??d}catch{return d}};let okSave=true;const set=(k,v)=>{try{localStorage.setItem('scan-'+k,JSON.stringify(v))}catch{okSave=false}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),quando=t=>new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+let cars=get('cars',[]),recs=get('recs',[]),cur=get('cur',null),tab='vivo',elm=null,tr=null,modo='off',ult=null,ocup=false,loop=0,rpmNow=null;
+const C=(i=cur)=>cars.find(c=>c.id===i);
+let tk;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tk);tk=setTimeout(()=>$('toast').hidden=true,4500)};
+
+/* mostrador */
+const ang=r=>-125+Math.min(8,r/1000)*31.25,pt=(a,r)=>[150+r*Math.sin(a*Math.PI/180),150-r*Math.cos(a*Math.PI/180)].map(n=>n.toFixed(1));
+{let s='<circle cx="150" cy="150" r="148" fill="#0e0f10"/><circle cx="150" cy="150" r="142" fill="#8b8d90"/><circle cx="150" cy="150" r="137" fill="#f3f0e6"/>';
+ s+=`<path d="M${pt(ang(6000),122)}A122 122 0 0 1 ${pt(ang(8000),122)}" fill="none" stroke="#e5372b" stroke-width="12"/>`;
+ for(let i=0;i<=40;i++){const a=ang(i*200),g=i%5==0;s+=`<path d="M${pt(a,128)}L${pt(a,g?110:119)}" stroke="#26272a" stroke-width="${g?4:1.500}"/>`;if(g){const[x,y]=pt(a,92);s+=`<text x="${x}" y="${+y+9}" font-size="25">${i/5}</text>`}}
+ s+='<text x="150" y="104" font-size="13">rpm × 1000</text><text id="rpm" x="150" y="226" font-size="36">–</text><text x="150" y="246" font-size="14">rpm</text><g id="ag" style="transform-origin:150px 150px;transition:transform .25s linear"><path d="M146 172L149 40h2L154 172z" fill="#e5372b"/></g><circle cx="150" cy="150" r="15" fill="#26272a"/>';$('dial').innerHTML=s;$('dial').querySelectorAll('text').forEach(t=>t.setAttribute('aria-hidden','true'))}
+const giro=r=>{rpmNow=r;$('ag').style.transform=`rotate(${ang(r||0)}deg)`;$('rpm').textContent=r==null?'–':Math.round(r).toLocaleString('pt-BR')};
+const tiles=()=>{$('tiles').innerHTML=(elm?PID.filter(p=>elm.pids.has(p[0])):PID.slice(0,6)).map(p=>`<div class="t" id="p${p[0]}"><span>${p[1]}</span><b><i style="font-style:normal">–</i><small>${p[2]}</small></b></div>`).join('')};
+const medir=async()=>{const me=++loop;let falhou=0;while(me===loop&&elm&&tab==='vivo'){const e=elm;try{
+  for(const p of PID.filter(p=>e.pids.has(p[0]))){if(me!==loop||e!==elm)return;const r=await e.pid(0x0C);if(e!==elm)return;if(r)giro((r[0]*256+r[1])/4);const b=await e.pid(p[0]);if(e!==elm)return;const el=$('p'+p[0]);if(b?.length&&el){const v=p[3](b);el.querySelector('i').textContent=v.toLocaleString('pt-BR',{maximumFractionDigits:p[2]==='V'?1:0,minimumFractionDigits:p[2]==='V'?1:0});el.classList.toggle('bad',!!p[5]?.(v))}}
+  falhou=0;await new Promise(r=>setTimeout(r,60))}catch{if(++falhou>2){cair('O adaptador parou de responder.');return}}}};
+
+/* conexão */
+const estado=(s,txt)=>{modo=s;$('st').dataset.s=s;$('st').textContent=txt;$('conn').hidden=s!=='off';$('ble').disabled=$('sim').disabled=s==='wait'};
+const cair=m=>{loop++;try{tr?.fechar()}catch{}elm=tr=null;ult=null;giro(null);estado('off','Desconectado');tiles();falhas();mostraV(null);bat();if(m)toast(m)};
+const usar=async(t,s)=>{tr=t;elm=null;const e=new Elm(t);await e.iniciar();elm=e;ult=null;estado(s?'sim':'on',s?'Simulação':'Conectado');tiles();falhas();bat();if(tab==='bat')medirV();else medir()};
+$('sim').onclick=async()=>{estado('wait','Ligando…');try{await usar(new Simulado(),true)}catch{cair('A simulação não abriu.')}};
+const REGBT='<button class="b" id="rg">Copiar registro</button>',ligaReg=()=>$('rg').onclick=()=>navigator.clipboard.writeText([navigator.userAgent,...REG].join('\n')).then(()=>toast('Registro copiado'),()=>toast('Não deu para copiar neste celular.'));
+const conectar=async(tipo,porta)=>{const D=$('dlg');if(D.open)D.close();REG.length=0;estado('wait','Procurando…');let achou=false;const perdeu=()=>modo!=='off'&&cair('Conexão com o adaptador perdida.');
+ try{const t=tipo==='comum'?await ligarSerial(perdeu,porta):await ligarBLE(perdeu);achou=true;tr=t;$('st').textContent='Falando com o carro…';await usar(t);set('tipo',tipo)}
+ catch(e){const nada=e.name==='NotFoundError';anota('ERRO '+e.name+': '+e.message);set('tipo',null);cair('');if(nada&&tipo!=='comum')return;
+  const [t,m]=nada?['Nenhum adaptador escolhido','Se a lista apareceu vazia, pareie o adaptador antes, nas configurações de Bluetooth do Android.']:e.message==='carro'?['O carro não respondeu','O adaptador ligou, mas o carro não. Confira se a chave está na posição ligada (luzes do painel acesas) e tente de novo.']:e.message==='adaptador'?['Aparelho não reconhecido','Ele não parece ser um ELM327 BLE. Tente a opção Bluetooth comum.']:achou?['O adaptador parou de responder','Tire o adaptador da tomada do carro, espere 10 segundos, encaixe de novo e repita.']:['Não consegui abrir a conexão','Feche outros apps que usem o adaptador, como Torque ou Car Scanner. Confira se ele está encaixado, com a luz acesa, e pareado.'];
+  folha(t,`<p>${m}</p><p class="dim">Se continuar, copie o registro e mande para quem cuida do app.</p><div class="two"><button class="b p" id="dn">Tentar de novo</button>${REGBT}<button class="b" data-x>Fechar</button></div>`,()=>{$('dn').onclick=()=>escolher();ligaReg()})}};
+const escolher=()=>{const s='serial'in navigator,b='bluetooth'in navigator;folha('Qual é o seu adaptador?',`<p><b>Bluetooth comum</b><br>A maioria dos ELM327 baratos. Antes, encaixe no carro, ligue a chave e pareie nas configurações do Android. O nome costuma ser OBDII e a senha, 1234 ou 0000.</p>${s?'<button class="b p" id="c1" style="width:100%">Conectar Bluetooth comum</button>':'<p class="dim">Precisa do Chrome 138 ou mais novo. Atualize o Chrome na Play Store.</p>'}<p style="margin-top:20px"><b>Bluetooth 4.0 (BLE)</b><br>Não precisa parear antes.</p>${b?'<button class="b" id="c2" style="width:100%">Conectar BLE</button>':'<p class="dim">Este navegador não tem suporte.</p>'}<div class="two"><button class="b" data-x>Cancelar</button></div>`,()=>{if(s)$('c1').onclick=()=>conectar('comum');if(b)$('c2').onclick=()=>conectar('ble')})};
+$('ble').onclick=async()=>{if(window.self!==window.top)return folha('Conectar no carro',`<p>Esta página de teste não tem acesso ao Bluetooth.</p><p>Para usar no carro você precisa de:</p><p>1. Um adaptador OBD2 ELM327 Bluetooth, comum ou BLE.</p><p>2. Este app em um endereço próprio (https), aberto no Chrome do Android.</p><p>Até lá, use o carro simulado para conhecer o app.</p><div class="two"><button class="b" data-x>Entendi</button></div>`);
+ // já autorizado antes: conecta direto
+ if(get('tipo',null)==='comum'&&'serial'in navigator){const p=await navigator.serial.getPorts().catch(()=>[]);if(p.length===1)return conectar('comum',p[0])}escolher()};
+$('st').onclick=()=>modo==='on'||modo==='sim'?folha('Conexão',`<p>${modo==='sim'?'Você está em um carro simulado. Os dados não são reais.':'Ligado a '+esc(tr.nome)}</p><div class="two"><button class="b p" id="off">Desconectar</button>${REGBT}<button class="b" data-x>Voltar</button></div>`,()=>{ligaReg();$('off').onclick=()=>{$('dlg').close();cair('')}}):ir('vivo');
+
+/* falhas */
+const G=['Sem classificação','Atenção','Resolver logo','Evite rodar'];
+const cartao=(c,k)=>{const x=explica(c);return `<div class="c"><h3>${esc(c)}<span class="g${x.g}">${G[x.g]}</span>${k==='p'?'<span>Pendente</span>':k==='f'?'<span>Permanente</span>':''}</h3><p class="d">${esc(x.d)}</p><p class="dim">${x.g?'Verificar: ':''}${esc(x.v)}</p></div>`};
+const val=(p,v)=>`${v.toLocaleString('pt-BR',{maximumFractionDigits:NOME[p][1]==='V'?1:0})} ${NOME[p][1]}`;
+const quadro=r=>r.ff?`<h2>No momento da falha ${esc(r.ff.c)}</h2><dl class="ff">${CONG.filter(p=>r.ff.d[p]!=null).map(p=>[NOME[p][0],p,r.ff.d[p]]).map(x=>`<div><dt>${x[0]}</dt><dd>${val(x[1],x[2])}</dd></div>`).join('')}</dl>${Object.keys(r.ff.d).length?'':'<p class="dim">O carro guardou só o código, sem os dados.</p>'}`:r.cods.length?'<p class="dim">Este carro não informou os dados do momento da falha.</p>':'';
+const podeMix=()=>elm&&elm.pids.has(6)&&elm.pids.has(7)&&!ocup;
+const comeco=r=>{const a=analisar(r);if(!a.length)return'';return `<div class="go1"><h2>Por onde começar</h2>${a.map(x=>`<h3>${esc(x.t)}</h3><ul>${x.ev.map(e=>`<li>${esc(e)}</li>`).join('')}</ul><p>${esc(x.f)}</p>${x.teste&&podeMix()?'<button class="b" data-mix>Fazer teste de mistura</button>':''}`).join('')}<p><small>São indícios, não certeza. Confirme antes de trocar peça.</small></p></div>`};
+const falhas=()=>{const m=$('mil'),r=ult;m.className=r?.mil?.acesa?'on':'';m.innerHTML=!elm?'<b>Conecte para ler as falhas</b>Use o adaptador ou o carro simulado na aba Ao vivo.':!r?`<b>Pronto para ler</b>${modo==='sim'?'Carro simulado: as falhas são de exemplo.':'Chave ligada na ignição.'}`:`<b>${r.cods.length?r.cods.length+(r.cods.length>1?' falhas encontradas':' falha encontrada'):'Nenhuma falha encontrada'}</b>${r.mil?'Luz da injeção '+(r.mil.acesa?'acesa':'apagada'):'O carro não informou o estado da luz da injeção'}${modo==='sim'?' (simulação)':''}`;
+ $('come').innerHTML=r?comeco(r):'';$('lista').innerHTML=r?(r.cods.length?'<h2>Códigos</h2>':'')+r.cods.map(x=>cartao(x.c,x.k)).join('')+quadro(r):'';$('ler').disabled=!elm||ocup;$('ler').textContent=ocup?'Lendo…':'Ler falhas';$('apagar').disabled=!r?.cods.length||ocup};
+const lerTudo=async()=>{const e=elm,mil=await e.luz(),a=await e.codigos('03');if(!a&&mil?.n!==0)throw Error('mudo');const p=await e.codigos('07').catch(()=>null),f=await e.codigos('0A').catch(()=>null),v=new Map();
+ for(const[l,k]of[[a,'a'],[p,'p'],[f,'f']])for(const c of l||[])if(!v.has(c))v.set(c,k);const o=[...v].map(([c,k])=>({c,k})).sort((x,y)=>explica(y.c).g-explica(x.c).g);const ff=await e.congelado().catch(()=>null),live=await e.foto().catch(()=>({}));return{mil,cods:o,ff,live}};
+const guardar=(r,apagou)=>{const x={id:uid(),t:Date.now(),car:cur,nome:C()?.nome||'Carro não informado',placa:C()?.placa||'',cliente:C()?.cliente||'',sim:modo==='sim',mil:r.mil,cods:r.cods,ff:r.ff||null,live:r.live||{},vin:r.vin||'',apagou:!!apagou};recs.unshift(x);set('recs',recs);if(!okSave)toast('Este navegador não deixou guardar o histórico.');return x};
+$('ler').onclick=async()=>{ocup=true;falhas();try{const r=await lerTudo();r.vin=await elm.chassi().catch(()=>'');ult=guardar(r);toast('Leitura guardada no histórico')}catch{toast('O carro não respondeu à leitura. Confira a ignição e tente de novo.')}ocup=false;falhas()};
+$('apagar').onclick=async()=>{let r=null;try{r=await elm.pid(0x0C)}catch{}const on=r&&(r[0]*256+r[1])/4>0;
+ folha('Apagar as falhas?',`${on?`<p><b>O motor está ligado.</b> Desligue o motor e deixe só a chave ligada.</p>`:'<p>Mantenha o motor desligado e a chave ligada.</p>'}<p>Apagar não conserta o defeito: se ele continuar, a luz volta. Também são zerados os testes de emissões do carro.</p><p>Os códigos atuais já estão guardados no histórico.</p><div class="two">${on?(modo==='sim'?'<button class="b p" id="m0">Desligar motor simulado</button>':'<button class="b p" id="m0">Já desliguei, conferir</button>'):'<button class="b p" id="m1">Apagar falhas</button>'}<button class="b" data-x>Cancelar</button></div>`,()=>{
+ if($('m0'))$('m0').onclick=()=>{if(modo==='sim')tr.motor=false;$('dlg').close();$('apagar').click()};
+ if($('m1'))$('m1').onclick=async()=>{$('dlg').close();ocup=true;falhas();try{const ok=await elm.apagar();if(!ok)throw 0;await new Promise(r=>setTimeout(r,modo==='sim'?200:1500));ult=guardar(await lerTudo(),true);toast(ult.cods.length?'Apagado, mas ainda há falhas registradas.':'Falhas apagadas')}catch{toast('Não consegui confirmar. Leia as falhas de novo para conferir.');ult=null}ocup=false;if(modo==='sim'&&tr)tr.motor=true;falhas()}})};
+/* teste de mistura: correção de combustível na lenta e a 2.500 rpm */
+$('come').onclick=e=>{if(e.target.closest('[data-mix]'))mistura()};
+const mistura=()=>{let vivo=1,l=null;const rec=ult,meu=elm;folha('Teste de mistura',`<p>Carro parado, em neutro ou P, freio de mão puxado e motor quente. Faça em lugar aberto: o escapamento é tóxico.</p><p id="mx" role="status"><b>1. Marcha lenta.</b> Não pise no acelerador.</p><p id="mr" style="font-size:40px;font-weight:600;margin:0">– rpm</p><div class="two"><button class="b p" id="mg">Medir marcha lenta</button><button class="b" data-x>Cancelar</button></div>`,()=>{
+ $('dlg').addEventListener('close',()=>{vivo=0;if(modo==='sim'&&tr)tr.alvo=0},{once:true});if(modo==='sim')tr.alvo=860;
+ const colher=async(lo,hi)=>{const v=[],fim=Date.now()+30000;while(vivo&&elm===meu&&v.length<14){if(Date.now()>fim)return null;const g=await meu.pid(0x0C);if(!vivo||!g)continue;const x=VAL[12](g);$('mr').textContent=num(x)+' rpm';if(x<lo||x>hi){v.length=0;await new Promise(r=>setTimeout(r,120));continue}
+   const a=await meu.pid(6),b=await meu.pid(7);if(a?.length&&b?.length)v.push(VAL[6](a)+VAL[7](b));await new Promise(r=>setTimeout(r,180))}return v.length>=14?v.reduce((a,b)=>a+b)/v.length:null};
+ (async()=>{while(vivo&&elm===meu){if($('mg')&&!$('mg').disabled)try{const b=await meu.pid(0x0C);if(b&&vivo)$('mr').textContent=num(VAL[12](b))+' rpm'}catch{}await new Promise(r=>setTimeout(r,250))}})();
+ $('mg').onclick=async()=>{const g=$('mg');g.disabled=true;try{
+  if(l===null){const ag=meu.pids.has(5)&&await meu.pid(5),m=meu.pids.has(3)&&await meu.pid(3),frio=ag&&VAL[5](ag)<70;if(frio||m&&!(m[0]&18)){$('mx').textContent=frio?`O motor está a ${num(VAL[5](ag))} °C. Espere passar de 70 °C e tente de novo.`:'A injeção ainda não está corrigindo a mistura. Espere o motor aquecer e tente de novo.';g.disabled=false;return}
+   g.textContent='Medindo…';l=await colher(500,1250);if(!vivo)return;if(l===null)$('mx').textContent='Não consegui medir. A rotação precisa ficar entre 500 e 1.250 rpm. Tente de novo.';else $('mx').innerHTML='<b>2. Acelere até 2.500 rpm e segure.</b> Toque em medir quando a rotação firmar.';g.textContent=l===null?'Medir marcha lenta':'Medir a 2.500 rpm';if(l!==null&&modo==='sim')tr.alvo=2500;g.disabled=false;return}
+  g.textContent='Medindo, segure…';const a=await colher(2000,3100);if(!vivo)return;if(a===null){$('mx').textContent='Não consegui medir. Mantenha entre 2.000 e 3.100 rpm e tente de novo.';g.textContent='Medir a 2.500 rpm';g.disabled=false;return}
+  rec.mist={l:Math.round(l),a:Math.round(a)};set('recs',recs);$('dlg').close();falhas();$('come').scrollIntoView({block:'start'});toast('Resultado guardado no histórico')
+ }catch{if(vivo){$('mx').textContent='O carro parou de responder. Tente de novo.';g.textContent='Tentar de novo';g.disabled=false}}}})};
+
+/* bateria */
+let bt={},bp=null,bloop=0;const PASSO=[['rep','Motor desligado','Chave ligada, faróis e som desligados'],['part','Na partida','A menor tensão enquanto o motor gira'],['carga','Motor ligado','Marcha lenta, faróis e ventilador ligados']];
+const mostraV=v=>{$('volt').firstChild.data=v==null?'–':num(v,1);$('vag').style.left=v==null?'0':Math.max(0,Math.min(99,(v-9)/7*100))+'%'};
+const bat=()=>{const v=vereditoBat(bt),prox=PASSO.find(x=>bt[x[0]]==null);$('passos').innerHTML=PASSO.map(([k,n,d])=>`<div class="ps"><div><b>${n}</b><span class="${v.f[k]?'k'+v.f[k][0]:'dim'}">${v.f[k]?v.f[k][1]:d}</span></div><strong>${bt[k]!=null?num(bt[k],1)+' V':'–'}</strong></div>`).join('')+(v.t?`<div class="go1"><h2>${v.t}</h2><p>${v.d}</p></div>`:'');
+ $('bgo').hidden=!prox;$('brs').hidden=bt.rep==null||!!bp;$('bgo').disabled=!elm||!!bp;$('bgo').textContent=!prox?'':bp?'Medindo…':{rep:'Medir com motor desligado',part:'Medir a partida',carga:'Medir com motor ligado'}[prox[0]];
+ if(!bp)$('bmsg').textContent=!elm?'Conecte o adaptador ou o carro simulado na aba Ao vivo.':!prox?'Teste guardado no histórico.':{rep:'O ideal é o carro estar parado há algumas horas.',part:'Toque no botão e só depois dê a partida.',carga:'Deixe o motor ligado por um minuto antes de medir.'}[prox[0]]};
+const medirV=async()=>{const me=++bloop;let ruim=0;while(me===bloop&&elm&&tab==='bat'){if(!bp){try{const v=await elm.tensao();if(me===bloop&&!bp)mostraV(v);ruim=0}catch{if(++ruim>3)return cair('O adaptador parou de responder.')}}await new Promise(r=>setTimeout(r,500))}};
+const mediana=a=>[...a].sort((x,y)=>x-y)[a.length>>1],espera=ms=>new Promise(r=>setTimeout(r,ms));
+$('bgo').onclick=async()=>{const k=PASSO.find(x=>bt[x[0]]==null)[0],e=elm,sim=modo==='sim',diz=t=>$('bmsg').textContent=t;let erro='';bp=k;bat();
+ const ok=()=>elm===e&&tab==='bat',ligado=async()=>{const b=await e.pid(0x0C).catch(()=>null);return !!b&&VAL[12](b)>300};
+ try{
+  if(sim&&k!=='part')tr.motor=k==='carga';
+  if(k==='part'){diz('Dê a partida agora e deixe o motor ligado.');if(sim){const t=tr;setTimeout(()=>{t.queda=Date.now()+900;t.motor=true},1500)}
+   const base=[],t0=Date.now();let min=99,pico=0,firme=0;while(ok()){const v=await e.tensao().catch(()=>null);if(v!=null&&v>4){mostraV(v);if(base.length<5&&v>11)base.push(v);const b=base.length?mediana(base):bt.rep;if(v<min)min=v;if(!pico&&v<b-.6)pico=Date.now();if(pico&&v>b+.3)firme++}
+    if(pico&&(firme>5||Date.now()-pico>6000))break;if(!pico&&Date.now()-t0>30000)break}
+   if(!ok())throw 0;if(pico){bt.part=min;diz('Partida registrada. Ajustando o adaptador…');await e.retomar().catch(()=>{})}else erro='Não percebi a partida. Toque no botão e dê a partida em até 30 segundos.'}
+  else{const on=await ligado();if(k==='rep'&&on)erro='O motor está ligado. Desligue, deixe só a chave ligada e meça de novo.';else if(k==='carga'&&!on)erro='O motor parece desligado. Ligue e meça de novo.';
+   else{diz('Medindo…');const a=[];for(let i=0,f=0;a.length<20&&f<8&&ok();i++){const v=await e.tensao().catch(()=>null);if(v==null)f++;else{a.push(v);mostraV(v)}await espera(120)}if(!ok())throw 0;if(a.length<20)erro='O adaptador não informou a tensão. Tente de novo.';else bt[k]=mediana(a)}}
+  if(bt.rep!=null&&bt.part!=null&&bt.carga!=null){guardar({cods:[],mil:null});const x=recs[0];x.tipo='bat';x.bat={...bt};set('recs',recs)}
+ }catch{erro='Medição interrompida. Tente de novo.'}
+ bp=null;bat();if(erro)diz(erro)};
+$('brs').onclick=()=>{bt={};if(modo==='sim')tr.motor=true;bat()};
+
+$('cod').oninput=e=>{const c=e.target.value.toUpperCase().replace(/O/g,'0').trim();$('res').innerHTML=/^[PCBU][0-3][0-9A-F]{3}$/.test(c)?cartao(c):c.length===5?'<p>Código inválido. O formato é uma letra (P, C, B ou U) e quatro caracteres.</p>':''};
+
+/* histórico e relatório */
+const hist=()=>{const l=recs.filter(r=>!cur||r.car===cur);$('hist').innerHTML=`<h2 style="margin-top:8px">${cur?esc(C().nome):'Todos os carros'}</h2>`+(l.length?l.map(r=>`<button class="h" data-r="${r.id}"><div><b>${quando(r.t)}${r.sim?' (simulação)':''}</b><span class="dim">${r.apagou?'Depois de apagar. ':''}${cur?'':esc(r.nome)+'. '}${r.tipo==='bat'?'Teste de bateria: '+esc(vereditoBat(r.bat).t):r.cods.length?esc(r.cods.map(x=>x.c).join(', ')):'Sem falhas'}</span></div><strong>${r.cods.length||''}</strong></button>`).join(''):'<p>Nenhuma leitura ainda. Toda leitura de falhas aparece aqui, separada por carro.</p>')+`<h2>Backup</h2><p class="dim">${get('bk',0)?'Último backup em '+quando(get('bk',0))+'.':'Nenhum backup ainda.'} Os dados ficam só neste celular.</p><div class="two"><button class="b" data-bk="1">Fazer backup</button><button class="b" data-bk="2">Restaurar</button></div>`};
+const texto=r=>{const L=[`RELATÓRIO DE ${r.tipo==='bat'?'TESTE DE BATERIA':'DIAGNÓSTICO'}${r.sim?' (SIMULAÇÃO, DADOS DE EXEMPLO)':''}`,'',`Data: ${quando(r.t)}`,`Carro: ${r.nome}`];
+ if(r.placa)L.push(`Placa: ${r.placa}`);if(r.cliente)L.push(`Cliente: ${r.cliente}`);if(r.vin)L.push(`Chassi: ${r.vin}`);
+ if(r.tipo==='bat'){const v=vereditoBat(r.bat);L.push('',...PASSO.map(([k,n])=>`${n}: ${num(r.bat[k],1)} V (${v.f[k][1].toLowerCase()})`),'',`Resultado: ${v.t}`,v.d);return L.join('\n')}
+ L.push(`Luz da injeção: ${r.mil?r.mil.acesa?'acesa':'apagada':'não informada'}`);if(r.apagou)L.push('Leitura feita depois de apagar as falhas');
+ L.push('',r.cods.length?'FALHAS':'Nenhuma falha encontrada.');for(const x of r.cods){const e=explica(x.c);L.push(`${x.c}${x.k==='p'?' (pendente)':x.k==='f'?' (permanente)':''}: ${e.d}${e.g?'. '+G[e.g]:''}`)}
+ const a=analisar(r);if(a.length)L.push('','POR ONDE COMEÇAR',...a.flatMap((x,i)=>[`${i+1}. ${x.t}`,...x.ev.map(e=>'- '+e),x.f,'']));
+ if(r.ff&&Object.keys(r.ff.d).length)L.push('',`NO MOMENTO DA FALHA ${r.ff.c}`,...CONG.filter(p=>r.ff.d[p]!=null).map(p=>`${NOME[p][0]}: ${val(p,r.ff.d[p])}`));
+ L.push('','Leitura do sistema do motor pelo padrão OBD2. As indicações são indícios e precisam de confirmação.');return L.join('\n').replace(/\n{3,}/g,'\n\n')};
+/* backup: arquivo ou texto; restaurar junta com o que já existe */
+let baixar=null;if(self!==top&&window.claude?.use)claude.use('downloads').then(d=>baixar=d,()=>{});
+const pacote=()=>JSON.stringify({app:'scanner-automotivo',v:1,em:Date.now(),cars,recs});
+const feito=m=>{set('bk',Date.now());$('dlg').close();hist();toast(m)};
+const fazerBk=()=>folha('Fazer backup',`<p>${cars.length} ${cars.length===1?'carro':'carros'} e ${recs.length} ${recs.length===1?'leitura':'leituras'}. Guarde fora deste celular, por exemplo no Google Drive.</p><div class="two">${self===top||baixar?'<button class="b p" id="b1">Salvar arquivo</button>':''}<button class="b" id="b2">Copiar como texto</button><button class="b" data-x>Fechar</button></div>`,()=>{const nome=`backup-scanner-${new Date().toLocaleDateString('sv')}.json`;
+ if($('b1'))$('b1').onclick=async()=>{try{if(self===top){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([pacote()],{type:'application/json'}));a.href=u;a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(u),9000)}else await baixar.save({filename:nome,data:pacote()});feito('Backup salvo')}catch{toast('O arquivo não foi salvo. Use Copiar como texto.')}};
+ $('b2').onclick=()=>navigator.clipboard.writeText(pacote()).then(()=>feito('Backup copiado. Cole em uma nota ou conversa sua.'),()=>toast('Não deu para copiar neste celular.'))});
+const limpar=o=>{if(o?.app!=='scanner-automotivo'||!Array.isArray(o.cars)||!Array.isArray(o.recs))throw 0;const T=(x,n=60)=>String(x??'').slice(0,n),I=x=>{if(!/^[a-z0-9]{4,24}$/i.test(x))throw 0;return x},N=x=>Number.isFinite(x)?x:null,D=d=>Object.fromEntries(Object.entries(d||{}).filter(([k,v])=>/^\d{1,3}$/.test(k)&&Number.isFinite(v))),K=c=>/^[PCBU][0-3][0-9A-F]{3}$/.test(c);
+ return{cars:o.cars.map(c=>({id:I(c.id),nome:T(c.nome),placa:T(c.placa,8),cliente:T(c.cliente)})),recs:o.recs.filter(r=>N(r.t)).map(r=>({id:I(r.id),t:r.t,car:r.car?I(r.car):null,nome:T(r.nome),placa:T(r.placa,8),cliente:T(r.cliente),sim:!!r.sim,mil:r.mil?{acesa:!!r.mil.acesa,n:N(r.mil.n)}:null,cods:(r.cods||[]).filter(x=>K(x.c)).map(x=>({c:x.c,k:['a','p','f'].includes(x.k)?x.k:'a'})),ff:r.ff&&K(r.ff.c)?{c:r.ff.c,d:D(r.ff.d)}:null,live:D(r.live),vin:T(r.vin,17),apagou:!!r.apagou,...(r.mist&&N(r.mist.l)!=null&&N(r.mist.a)!=null?{mist:{l:r.mist.l,a:r.mist.a}}:{}),...(r.tipo==='bat'&&r.bat?{tipo:'bat',bat:{rep:N(r.bat.rep),part:N(r.bat.part),carga:N(r.bat.carga)}}:{})}))}};
+const restaurar=t=>{let d;try{d=limpar(JSON.parse(t))}catch{return toast('Este backup não é deste app ou está incompleto.')}const nc=d.cars.filter(c=>!cars.some(x=>x.id===c.id)),nr=d.recs.filter(r=>!recs.some(x=>x.id===r.id));cars.push(...nc);recs=[...recs,...nr].sort((a,b)=>b.t-a.t);set('cars',cars);set('recs',recs);$('dlg').close();topo();hist();toast(nc.length+nr.length?`Restaurado: ${nc.length} ${nc.length===1?'carro':'carros'} e ${nr.length} ${nr.length===1?'leitura':'leituras'}`:'Tudo desse backup já estava aqui')};
+const abrirBk=()=>folha('Restaurar backup',`<p>O backup é somado ao que já está aqui. Nada é apagado.</p><label>Arquivo de backup<input type="file" id="bf" accept=".json,application/json,text/plain" style="padding-top:10px"></label><label>Ou cole o texto<input id="bx" autocomplete="off"></label><div class="two"><button class="b p" id="b3">Restaurar texto</button><button class="b" data-x>Cancelar</button></div>`,()=>{$('bf').onchange=async e=>{const f=e.target.files[0];if(f)restaurar(await f.text())};$('b3').onclick=()=>restaurar($('bx').value)});
+$('hist').onclick=e=>{const k=e.target.closest('[data-bk]');if(k)return k.dataset.bk==='1'?fazerBk():abrirBk();const b=e.target.closest('[data-r]');if(!b)return;const r=recs.find(x=>x.id===b.dataset.r),t=texto(r);
+ folha('Relatório',`<pre></pre><div class="two"><a class="b p" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}">Enviar por WhatsApp</a><button class="b" id="cp1">Copiar</button>${self===top?'<button class="b" id="pr">Imprimir ou PDF</button>':''}<button class="b" id="dl">Excluir</button><button class="b" data-x>Fechar</button></div>`,()=>{$('dlg').querySelector('pre').textContent=t;$('cp1').onclick=()=>navigator.clipboard.writeText(t).then(()=>toast('Relatório copiado'),()=>toast('Não deu para copiar. Selecione o texto e copie.'));if($('pr'))$('pr').onclick=()=>print();let sure=0;$('dl').onclick=()=>{if(!sure++){$('dl').textContent='Toque de novo para excluir';return}recs=recs.filter(x=>x!==r);set('recs',recs);$('dlg').close();hist()}})};
+
+/* carros */
+const topo=()=>{const c=C();$('cn').textContent=c?c.nome:'Escolher carro';$('cp').textContent=c?[c.placa,c.cliente].filter(Boolean).join(' · ')||'Toque para trocar':'Toque para cadastrar'};
+const trocar=i=>{if(i!==cur){ult=null;bt={};bat()}cur=i;set('cur',cur);topo();hist();falhas()};
+const form=c=>folha(c?'Editar carro':'Novo carro',`<form id="fc"><label>Marca, modelo e ano<input id="f1" list="mk" required maxlength="50" autocomplete="off" placeholder="Ex.: Fiat Argo 2020"></label><label>Placa<input id="f2" maxlength="8" autocomplete="off" autocapitalize="characters"></label><label>Cliente (opcional)<input id="f3" maxlength="50" autocomplete="off"></label><div class="two"><button class="b p">Salvar</button>${c?'<button type="button" class="b" id="fx">Excluir</button>':''}<button type="button" class="b" data-x>Cancelar</button></div></form>`,()=>{if(c){$('f1').value=c.nome;$('f2').value=c.placa;$('f3').value=c.cliente;let s=0;$('fx').onclick=()=>{if(!s++){$('fx').textContent='Toque de novo: apaga o histórico dele';return}cars=cars.filter(x=>x!==c);recs=recs.filter(r=>r.car!==c.id);set('cars',cars);set('recs',recs);$('dlg').close();trocar(null)}}
+ $('fc').onsubmit=e=>{e.preventDefault();const d={nome:$('f1').value.trim(),placa:$('f2').value.trim().toUpperCase(),cliente:$('f3').value.trim()};if(!d.nome)return;let id=c?.id;if(c)Object.assign(c,d);else cars.push({id:id=uid(),...d});set('cars',cars);$('dlg').close();trocar(id)}});
+$('car').onclick=()=>cars.length?folha('Carros',cars.map(c=>`<button class="h" data-c="${c.id}"><div><b>${esc(c.nome)}</b><span class="dim">${esc([c.placa,c.cliente].filter(Boolean).join(' · '))}</span></div></button>`).join('')+`<div class="two"><button class="b p" id="nv">Novo carro</button>${C()?'<button class="b" id="ed">Editar atual</button>':''}<button class="b" id="td">Ver todos</button></div>`,()=>{$('nv').onclick=()=>form();$('td').onclick=()=>{$('dlg').close();trocar(null)};if($('ed'))$('ed').onclick=()=>form(C());$('dlg').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{$('dlg').close();trocar(b.dataset.c)})}):form();
+
+const folha=(t,h,f)=>{const d=$('dlg');d.innerHTML=`<h2>${t}</h2>${h}`;if(!d.open)d.showModal();d.scrollTop=0;f?.()};
+$('dlg').onclick=e=>{if(e.target===$('dlg')||e.target.closest('[data-x]'))$('dlg').close()};
+const ir=t=>{tab=t;for(const s of['vivo','falhas','bat','hist'])$(s).hidden=s!==t;$('nav').innerHTML=[['vivo','Ao vivo'],['falhas','Falhas'],['bat','Bateria'],['hist','Histórico']].map(([k,n])=>`<button data-t="${k}" ${k===t?'aria-current="page"':''}>${n}</button>`).join('');document.querySelector('main').scrollTop=0;if(t==='vivo')medir();else loop++;if(t==='bat'){bat();medirV()}else bloop++;if(t==='hist')hist();if(t==='falhas')falhas()};
+$('nav').onclick=e=>{const b=e.target.closest('[data-t]');if(b)ir(b.dataset.t)};
+if(self===top&&location.protocol==='https:'&&'serviceWorker'in navigator&&document.querySelector('link[rel=manifest]'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!C())cur=null;estado('off','Desconectado');tiles();giro(null);topo();ir('vivo');
+}
+</script>
+</body>
+</html>

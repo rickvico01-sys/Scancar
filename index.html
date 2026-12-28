@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Scanner automotivo</title>
 <meta name="claude:search" content="Scanner automotivo em português para Android. Mostra dados do motor ao vivo, projeta a velocidade no para-brisa, lê e apaga falhas OBD2, faz check-up, grava viagens com gráficos e testa bateria, arrefecimento, ar-condicionado, sonda, catalisador e cilindros. Guarda manutenção, consumo, problemas e gastos. Usa adaptador ELM327 Bluetooth ou carro simulado. Fundo grafite. OBD2 scanner.">
+<script>addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.convite=e;dispatchEvent(new Event("convite"))})</script>
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icone.png"><meta name="theme-color" content="#1b1c1e">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
 <style>
@@ -40,6 +41,7 @@ nav button{flex:1;font-weight:600;min-height:58px;color:var(--dim);border-top:3p
 <section id="vivo">
  <svg id="dial" viewBox="0 0 300 300" role="img" aria-label="Conta-giros"></svg>
  <div class="two" id="conn"><button class="b p" id="ble">Conectar adaptador</button><button class="b" id="sim">Testar com carro simulado</button></div>
+ <button class="b" id="inst" style="width:100%;margin-top:8px" hidden>Instalar no celular</button>
  <div id="tiles"></div>
  <button class="b" id="pb" style="width:100%;margin-top:8px" hidden>Projetar no para-brisa</button>
  <button class="b" id="mais" style="width:100%;margin-top:8px" hidden>Mostrar todos os dados</button>
@@ -594,7 +596,12 @@ const ang=r=>-125+Math.min(8,r/1000)*31.25,pt=(a,r)=>[150+r*Math.sin(a*Math.PI/1
  s+='<text x="150" y="104" font-size="13">rpm × 1000</text><text id="rpm" x="150" y="226" font-size="36">–</text><text x="150" y="246" font-size="14">rpm</text><g id="ag" style="transform-origin:150px 150px;transition:transform .25s linear"><path d="M146 172L149 40h2L154 172z" fill="#e5372b"/></g><circle cx="150" cy="150" r="15" fill="#26272a"/>';$('dial').innerHTML=s;$('dial').querySelectorAll('text').forEach(t=>t.setAttribute('aria-hidden','true'))}
 const giro=r=>{rpmNow=r;$('ag').style.transform=`rotate(${ang(r||0)}deg)`;$('rpm').textContent=r==null?'–':Math.round(r).toLocaleString('pt-BR')};
 let cheio=false;const listaV=e=>(cheio?TUDO.filter(p=>p[0]!==3):PID).filter(p=>e.pids.has(p[0]));
-const tiles=()=>{$('mais').hidden=$('pb').hidden=!elm;$('mais').textContent=cheio?'Mostrar só os principais':'Mostrar todos os dados';$('tiles').innerHTML=(elm?listaV(elm):PID.slice(0,6)).map(p=>`<div class="t" id="p${p[0]}"><span>${p[1]}</span><b><i style="font-style:normal">–</i><small>${p[2]}</small></b></div>`).join('')};
+const tiles=()=>{$('mais').hidden=$('pb').hidden=!elm;botaoI();$('mais').textContent=cheio?'Mostrar só os principais':'Mostrar todos os dados';$('tiles').innerHTML=(elm?listaV(elm):PID.slice(0,6)).map(p=>`<div class="t" id="p${p[0]}"><span>${p[1]}</span><b><i style="font-style:normal">–</i><small>${p[2]}</small></b></div>`).join('')};
+/* instalar como app: usa o convite do Chrome; sem ele, mostra o caminho pelo menu */
+const instalado=()=>matchMedia('(display-mode: standalone)').matches,botaoI=()=>{$('inst').hidden=self!==top||instalado()||!!elm};
+addEventListener('convite',botaoI);addEventListener('appinstalled',()=>{window.convite=null;$('inst').hidden=true;toast('Instalado. Procure o ícone Scanner na tela inicial.')});
+$('inst').onclick=async()=>{const c=window.convite;if(c){window.convite=null;try{await c.prompt();const e=await c.userChoice;if(e.outcome==='accepted')toast('Instalando… o ícone Scanner vai aparecer na tela inicial.');return}catch{}}
+ folha('Instalar no celular',`<p>No Chrome:</p><ol><li>Toque nos <b>três pontinhos</b>, no canto de cima.</li><li>Toque em <b>Adicionar à tela inicial</b>.</li><li>Escolha <b>Instalar</b>.</li></ol><p>Se essa opção não aparecer, a página pode estar aberta dentro de outro app. Abra no Chrome e repita.</p><div class="two">${/Android/.test(navigator.userAgent)?`<a class="b p" href="intent://${esc(location.host+location.pathname)}#Intent;scheme=https;package=com.android.chrome;end">Abrir no Chrome</a>`:''}<button class="b" data-x>Fechar</button></div>`)};
 $('pb').onclick=()=>abreHud();
 $('mais').onclick=()=>{cheio=!cheio;tiles();medir()};
 const medir=async()=>{const me=++loop;let falhou=0;while(me===loop&&elm&&tab==='vivo'){const e=elm;try{
